@@ -3,7 +3,7 @@
 This is the backend described in the capstone paper (*Technical Background*):
 Java with Spring Boot, MySQL, and the ZKTeco K40 connected through the ZKTeco
 SDK and JACOB (Java COM Bridge). It also serves the HTML/CSS/JS frontend in the
-repository root, so the whole system runs at `http://localhost:8080`.
+repository root (pages in `pages/`, served at `/page.html`), so the whole system runs at `http://localhost:8080`.
 
 ## What you need
 

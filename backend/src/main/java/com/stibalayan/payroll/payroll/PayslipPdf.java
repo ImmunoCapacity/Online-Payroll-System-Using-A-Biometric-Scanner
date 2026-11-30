@@ -62,7 +62,7 @@ public class PayslipPdf {
                       @Value("${frontend.dir:..}") String frontendDir) {
         this.schoolName = schoolName.isBlank() ? "Payroll Office" : schoolName;
         this.schoolAddress = schoolAddress;
-        this.logo = Path.of(frontendDir).resolve("sti_logo.png").toAbsolutePath().normalize();
+        this.logo = Path.of(frontendDir).resolve("images/sti_logo.png").toAbsolutePath().normalize();
     }
 
     public byte[] render(StaffMember s, PayslipRequest.Payslip p, String period, String preparedBy) {
