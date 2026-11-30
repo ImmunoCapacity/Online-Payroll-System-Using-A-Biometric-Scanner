@@ -187,10 +187,15 @@ public class BiometricLiveSync {
 
     private Map<String, Object> pull() {
         Map<String, Object> result = session.readAndClear(syncService::record);
-        // The device's log was just cleared (or the clear was skipped and logged, in
-        // which case the same punches simply get re-read next time) — either way, the
-        // next recordCount() reading should be compared against a fresh baseline.
-        lastCount = 0;
+        // Baseline for the next poll: 0 if the device's log was just cleared, or the
+        // count still on it if clearing was skipped (punches not linked to an employee
+        // yet) — so those same punches aren't re-read on every poll, only when a new
+        // punch arrives.
+        try {
+            lastCount = session.recordCount();
+        } catch (RuntimeException e) {
+            lastCount = 0;
+        }
 
         Object inserted = result.get("inserted");
         Object updated = result.get("updated_time_out");

@@ -8,6 +8,7 @@ import com.jacob.com.Variant;
 import com.stibalayan.payroll.common.ApiException;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -123,6 +124,12 @@ public class ZkemkeeperDevice implements BiometricDevice {
                 // Lock the keypad/scanner while reading so the log doesn't change underneath us.
                 Dispatch.call(zk, "EnableDevice", machineNumber, false);
                 try {
+                    // An empty log is not read at all: on the K40 a log read that
+                    // finds nothing can hang for ~95 s before failing.
+                    int stored = recordCount();
+                    if (stored == 0) {
+                        return recorder.apply(List.of());
+                    }
                     List<AttendanceLog> logs = readLogs(zk, machineNumber);
                     T result = recorder.apply(logs);
                     // Only clear once the caller's recorder returned normally, i.e. these
@@ -131,6 +138,25 @@ public class ZkemkeeperDevice implements BiometricDevice {
                     // The device accumulates its whole history otherwise, so every future
                     // read — including every live-sync poll — gets slower forever; clearing
                     // keeps each read down to just what's new since last time.
+                    // Never clear if fewer punches were read than the device holds (e.g.
+                    // one stamped outside readLogs' date range by a wrong device clock):
+                    // clearing would delete punches that were never saved.
+                    if (logs.size() < stored) {
+                        log.warn("Read {} of the {} punches stored on the biometric device; not clearing "
+                                + "its log so none are lost. Check the device's date and time.", logs.size(), stored);
+                        return result;
+                    }
+                    // Nor if any punch was skipped — a device User ID not linked to an
+                    // employee (Fingerprint Registration) or an invalid timestamp: those
+                    // were never saved, and clearing would lose them for good. They're
+                    // imported by a later sync once the User ID is linked.
+                    int skipped = skippedCount(result);
+                    if (skipped > 0) {
+                        log.warn("{} punch(es) on the biometric device weren't saved (User ID not linked to an "
+                                + "employee in Fingerprint Registration, or an invalid time); not clearing its log "
+                                + "so they can be imported later.", skipped);
+                        return result;
+                    }
                     try {
                         Dispatch.call(zk, "ClearGLog", machineNumber);
                     } catch (ComFailException e) {
@@ -163,6 +189,20 @@ public class ZkemkeeperDevice implements BiometricDevice {
         }
     }
 
+    /** Punches the recorder didn't save: BiometricSyncService.record's skipped counts. */
+    private static int skippedCount(Object result) {
+        if (!(result instanceof java.util.Map<?, ?> m)) {
+            return 0;
+        }
+        int total = 0;
+        for (String key : List.of("skipped_no_matching_employee", "skipped_invalid")) {
+            if (m.get(key) instanceof Number n) {
+                total += n.intValue();
+            }
+        }
+        return total;
+    }
+
     // GetDeviceStatus is a cheap, single-value call — several retries cost little.
     private static final int STATUS_ATTEMPTS = 6;
 
@@ -183,7 +223,32 @@ public class ZkemkeeperDevice implements BiometricDevice {
         }
     }
 
+    /** Oldest punch date the ranged read asks for. */
+    private static final String RANGE_FROM = "2010-01-01 00:00:00";
+    private static final DateTimeFormatter RANGE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    /**
+     * Loads the device's punches into the SDK's buffer, then reads them out.
+     *
+     * Tried first: ReadTimeGLogData from 2010 to two days ahead (room for a
+     * device clock running a little fast). On this K40 (firmware 6.4.1) over
+     * a phone-hotspot Wi-Fi link, the whole-log reads ReadGeneralLogData /
+     * ReadAllGLogData always failed with error -1500, while this date-range
+     * read returned every punch in 0.4–2.4 s. (Its end date must stay
+     * realistic: a range ending in 2099 hung and failed.) If it fails or the
+     * SDK doesn't have it, the whole-log read below is used as before.
+     */
     private static List<AttendanceLog> readLogs(ActiveXComponent zk, int machineNumber) {
+        String to = LocalDateTime.now().plusDays(2).withHour(23).withMinute(59).withSecond(59).format(RANGE_FORMAT);
+        try {
+            if (Dispatch.call(zk, "ReadTimeGLogData", machineNumber, RANGE_FROM, to).getBoolean()) {
+                return bufferedLogs(zk, machineNumber);
+            }
+            log.debug("Ranged log read failed; trying the whole-log read.");
+        } catch (ComFailException e) {
+            log.debug("ReadTimeGLogData not available ({}); trying the whole-log read.", e.getMessage());
+        }
+
         int lastErrorCode = 0;
         for (int attempt = 1; attempt <= LOG_READ_ATTEMPTS; attempt++) {
             if (Dispatch.call(zk, "ReadGeneralLogData", machineNumber).getBoolean()) {
@@ -204,7 +269,11 @@ public class ZkemkeeperDevice implements BiometricDevice {
             throw unavailable("Connected to the device, but reading the attendance log failed after "
                     + LOG_READ_ATTEMPTS + " attempts (error code " + lastErrorCode + ") — " + errorHint());
         }
+        return bufferedLogs(zk, machineNumber);
+    }
 
+    /** Reads out the punches a successful Read…GLogData call loaded into the SDK's buffer. */
+    private static List<AttendanceLog> bufferedLogs(ActiveXComponent zk, int machineNumber) {
         // Output parameters are passed by reference and filled in on each call.
         Variant enrollNumber = new Variant("", true);
         Variant verifyMode = new Variant(0, true);
