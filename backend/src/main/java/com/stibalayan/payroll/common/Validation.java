@@ -93,14 +93,26 @@ public final class Validation {
         return text;
     }
 
+    /** Stored in place of a government ID the employee hasn't submitted yet. */
+    public static final String TO_FOLLOW = "To follow";
+
+    /** True if value is "To follow" (any capitalization, extra spaces ignored). */
+    public static boolean isToFollow(String value) {
+        return value != null && value.trim().replaceAll("\\s+", " ").equalsIgnoreCase(TO_FOLLOW);
+    }
+
     /**
      * Optional government ID: digits with optional dashes or spaces, and one
-     * of the allowed digit counts (e.g. SSS has 10).
+     * of the allowed digit counts (e.g. SSS has 10) — or "To follow" when the
+     * employee hasn't submitted it yet (returned as exactly {@link #TO_FOLLOW}).
      */
     public static String governmentId(String value, String field, String label, int... digitCounts) {
         String text = optionalText(value, field, label, 50);
         if (text == null) {
             return null;
+        }
+        if (isToFollow(text)) {
+            return TO_FOLLOW;
         }
         int digits = text.replaceAll("\\D", "").length();
         boolean countOk = false;
@@ -108,7 +120,7 @@ public final class Validation {
             countOk |= digits == n;
         }
         if (!GOV_ID.matcher(text).matches() || !countOk) {
-            throw invalid(field, label + " must be " + describe(digitCounts) + " digits (dashes allowed).");
+            throw invalid(field, label + " must be " + describe(digitCounts) + " digits (dashes allowed), or \"To follow\".");
         }
         return text;
     }

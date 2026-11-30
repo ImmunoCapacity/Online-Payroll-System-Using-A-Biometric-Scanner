@@ -292,22 +292,22 @@ public class EmployeeService {
         Validation.decimal(r.officeHours(), "officeHours", "Office hours", 1, MAX_OFFICE_HOURS);
 
         if (r.sssId() == null || r.sssId().isBlank()) {
-            throw Validation.invalid("sssId", "SSS No. is required.");
+            throw Validation.invalid("sssId", "SSS No. is required. Type \"To follow\" if it isn't available yet.");
         }
         Validation.governmentId(r.sssId(), "sssId", "SSS No.", 10);
 
         if (r.philhealthId() == null || r.philhealthId().isBlank()) {
-            throw Validation.invalid("philhealthId", "PhilHealth No. is required.");
+            throw Validation.invalid("philhealthId", "PhilHealth No. is required. Type \"To follow\" if it isn't available yet.");
         }
         Validation.governmentId(r.philhealthId(), "philhealthId", "PhilHealth No.", 12);
 
         if (r.pagibigId() == null || r.pagibigId().isBlank()) {
-            throw Validation.invalid("pagibigId", "Pag-IBIG No. is required.");
+            throw Validation.invalid("pagibigId", "Pag-IBIG No. is required. Type \"To follow\" if it isn't available yet.");
         }
         Validation.governmentId(r.pagibigId(), "pagibigId", "Pag-IBIG No.", 12);
 
         if (r.tinId() == null || r.tinId().isBlank()) {
-            throw Validation.invalid("tinId", "TIN is required.");
+            throw Validation.invalid("tinId", "TIN is required. Type \"To follow\" if it isn't available yet.");
         }
         Validation.governmentId(r.tinId(), "tinId", "TIN", 9, 12, 14);
 
@@ -474,10 +474,10 @@ public class EmployeeService {
         staff.setDependentNumber(r.dependents());
         staff.setAddress(blankToNull(r.address()));
         staff.setEmployeeType(blankToNull(r.employeeType()));
-        staff.setSssId(blankToNull(r.sssId()));
-        staff.setPhilhealthId(blankToNull(r.philhealthId()));
-        staff.setPagibigId(blankToNull(r.pagibigId()));
-        staff.setTinId(blankToNull(r.tinId()));
+        staff.setSssId(govId(r.sssId()));
+        staff.setPhilhealthId(govId(r.philhealthId()));
+        staff.setPagibigId(govId(r.pagibigId()));
+        staff.setTinId(govId(r.tinId()));
 
         // Rate per Hour/Unit (teaching) is set separately, from the chosen
         // Instructor Rank (EmployeeService.rankRate) — never from the request.
@@ -519,6 +519,11 @@ public class EmployeeService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** A government ID as stored: "To follow" in its standard spelling, else the trimmed number. */
+    private static String govId(String value) {
+        return Validation.isToFollow(value) ? Validation.TO_FOLLOW : blankToNull(value);
     }
 
     private static ApiException unprocessable(String message) {

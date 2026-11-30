@@ -95,6 +95,22 @@ public class NotificationController {
             }
         }
 
+        // Active employees with a government ID still "To follow". A Faculty/Admin
+        // employee has a row in both tables under one employee number, so they
+        // are counted once (UNION removes the duplicate).
+        if (SystemModule.EMPLOYEE_RECORD_MANAGEMENT.allows(role)) {
+            String pending = "(sss_id = 'To follow' OR philhealth_id = 'To follow' OR pagibig_id = 'To follow' OR tin_id = 'To follow')";
+            int n = count("SELECT COUNT(*) FROM ("
+                    + "SELECT employee_number FROM faculty_staff WHERE is_archived = 0 AND " + pending
+                    + " UNION SELECT employee_number FROM admin_staff WHERE is_archived = 0 AND " + pending + ") t");
+            if (n > 0) {
+                items.add(item("gov-ids-to-follow-" + n, "bi-person-vcard", "info",
+                        n + " employee" + plural(n) + " with government IDs to follow",
+                        "SSS, PhilHealth, Pag-IBIG or TIN still marked \"To follow\". Update them once submitted.",
+                        "employee-records.html"));
+            }
+        }
+
         // Classes of the last 14 days (ended) without both classroom checks.
         if (SystemModule.FACULTY_TEACHING_HOURS.allows(role)) {
             Integer unchecked = jdbc.queryForObject(

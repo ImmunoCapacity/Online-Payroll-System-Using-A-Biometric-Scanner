@@ -9,7 +9,7 @@
  *   data-validate="email"
  *   data-validate="employee-number"  STIBLN-####-M or STIBLN-####-F (assigned by the server)
  *   data-validate="number"           not negative; data-decimals (default 2), min, max
- *   data-validate="gov-id"           digits/dashes; data-digits="10" or "9,12,14"
+ *   data-validate="gov-id"           digits/dashes; data-digits="10" or "9,12,14"; or "To follow"
  *   data-validate="username"
  *   data-validate="password"         8–72 chars, a letter and a number
  *   data-validate="ipv4"
@@ -45,7 +45,11 @@
             return (plus ? '+' : '') + v.replace(/\D/g, '').slice(0, plus ? 12 : 11);
         },
         'employee-number': function (v) { return v.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20); },
-        'gov-id': function (v) { return v.replace(/[^\d -]/g, ''); },
+        // Digits/dashes, or the words "To follow" (an ID not submitted yet):
+        // once the text starts with a letter, only letters and spaces are kept.
+        'gov-id': function (v) {
+            return /^\s*[A-Za-z]/.test(v) ? v.replace(/[^A-Za-z ]/g, '').slice(0, 12) : v.replace(/[^\d -]/g, '');
+        },
         'username': function (v) { return v.replace(/[^A-Za-z0-9._-]/g, ''); },
         'ipv4': function (v) { return v.replace(/[^\d.]/g, ''); }
     };
@@ -177,11 +181,13 @@
     }
 
     function checkGovId(input, value, label) {
+        // "To follow": the employee hasn't submitted this ID yet (any capitalization).
+        if (value.trim().replace(/\s+/g, ' ').toLowerCase() === 'to follow') return '';
         var counts = (input.getAttribute('data-digits') || '').split(',').map(Number);
         var digits = value.replace(/\D/g, '').length;
         if (!GOV_ID.test(value) || counts.indexOf(digits) === -1) {
             var list = counts.length > 1 ? counts.slice(0, -1).join(', ') + ' or ' + counts[counts.length - 1] : counts[0];
-            return label + ' must be ' + list + ' digits (dashes allowed).';
+            return label + ' must be ' + list + ' digits (dashes allowed), or "To follow".';
         }
         return '';
     }
