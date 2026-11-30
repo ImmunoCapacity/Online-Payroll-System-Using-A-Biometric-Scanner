@@ -1,6 +1,7 @@
 package com.stibalayan.payroll.notification;
 
 import com.stibalayan.payroll.auth.AuthInterceptor;
+import com.stibalayan.payroll.auth.Public;
 import com.stibalayan.payroll.auth.SessionUser;
 import com.stibalayan.payroll.auth.SystemModule;
 import com.stibalayan.payroll.biometric.BiometricLiveSync;
@@ -31,9 +32,14 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * id changes when the item changes (e.g. a count), so the page can tell
  * which ones the user hasn't seen yet.
+ *
+ * {@code @Public} here only opts out of RequireModule's single-module check,
+ * since this endpoint mixes items gated by several different modules — it
+ * still requires login itself, below.
  */
 @RestController
 @RequestMapping("/api/notifications")
+@Public
 public class NotificationController {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH);
@@ -66,6 +72,17 @@ public class NotificationController {
             items.add(item("scanner-offline-" + today, "bi-fingerprint", "danger", "Biometric scanner is offline",
                     "Time ins and outs aren't coming in. Check that the K40 is on and connected to the Wi-Fi.",
                     SystemModule.UTILITY.allows(role) ? "biometric-devices.html" : "dtr.html?section=biometric"));
+        }
+
+        // Biometric scanner's clock looks wrong (a punch arrived timestamped
+        // ahead of the server's own clock) — surfaced for the last 24 hours.
+        if (SystemModule.DAILY_TIME_RECORD.allows(role) || SystemModule.UTILITY.allows(role)) {
+            jdbc.queryForList("SELECT audit_id, details, created_at FROM audit_trail "
+                    + "WHERE module = 'Biometric Device' AND action = 'Device clock drift detected' "
+                    + "AND created_at >= NOW() - INTERVAL 1 DAY ORDER BY created_at DESC LIMIT 1")
+                    .forEach(e -> items.add(item("clock-drift-" + e.get("audit_id"), "bi-clock-history", "warning",
+                            "Biometric scanner's clock looks wrong", String.valueOf(e.get("details")),
+                            SystemModule.UTILITY.allows(role) ? "biometric-devices.html" : "dtr.html?section=biometric")));
         }
 
         // Leave requests waiting for approval.
@@ -143,13 +160,14 @@ public class NotificationController {
             if (!visible) return;
             boolean failed = action.contains(" not ");
             Object createdAt = e.get("created_at");
-            java.time.LocalDateTime at = createdAt instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (java.time.LocalDateTime) createdAt;
+            java.time.LocalDateTime at = createdAt instanceof java.sql.Timestamp t ? t.toLocalDateTime()
+                    : createdAt instanceof java.time.LocalDateTime ldt ? ldt : null;
             String href = action.startsWith("Payslips") ? "payroll-processing.html"
                     : action.startsWith("Fingerprint") ? "fingerprint-registration.html"
                     : SystemModule.UTILITY.allows(role) ? "audit-trail.html" : null;
             items.add(item("email-" + e.get("audit_id"), failed ? "bi-envelope-exclamation" : "bi-envelope-check",
                     failed ? "danger" : "success", action,
-                    e.get("details") + " · " + at.format(EMAIL_TIME), href));
+                    e.get("details") + (at == null ? "" : " · " + at.format(EMAIL_TIME)), href));
         });
 
         // Holidays in the next 7 days.

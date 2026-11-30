@@ -41,7 +41,14 @@ public class AuthInterceptor implements HandlerInterceptor {
             rule = method.getBeanType().getAnnotation(RequireModule.class);
         }
         if (rule == null) {
-            return true;
+            boolean isPublic = method.getMethodAnnotation(Public.class) != null
+                    || method.getBeanType().getAnnotation(Public.class) != null;
+            if (isPublic) {
+                return true;
+            }
+            // Fails closed: an endpoint with neither annotation is blocked rather than
+            // exposed, so a controller someone forgets to annotate isn't wide open.
+            return reject(response, HttpStatus.UNAUTHORIZED, "You must be logged in to do that.");
         }
 
         SessionUser user = refreshedUser(request);

@@ -144,8 +144,10 @@ public class SettingsService {
     public Map<String, Object> saveDevice(DeviceRequest r, int userId) {
         String ip = Validation.ipv4(r.ip(), "ip", "IP address");
         int port = port(r.port());
-        int commKey = r.commKey() == null ? 0 : r.commKey();
-        int machineNumber = r.machineNumber() == null ? 1 : r.machineNumber();
+        Integer requestedCommKey = r.commKey();
+        int commKey = requestedCommKey == null ? 0 : requestedCommKey;
+        Integer requestedMachineNumber = r.machineNumber();
+        int machineNumber = requestedMachineNumber == null ? 1 : requestedMachineNumber;
         if (machineNumber < 1) {
             throw Validation.invalid("machineNumber", "Machine number must be 1 or more.");
         }
@@ -154,7 +156,20 @@ public class SettingsService {
         put(DEVICE_COMM_KEY, String.valueOf(commKey));
         put(DEVICE_MACHINE_NUMBER, String.valueOf(machineNumber));
         audit.log(userId, "Biometric Device", "Updated connection settings", ip + ":" + port);
-        return deviceView();
+        Map<String, Object> result = new LinkedHashMap<>(deviceView());
+        if (!hasRegisteredDevice(ip)) {
+            // BiometricSyncService.record() matches a synced punch to a Registered
+            // Devices row by this exact IP — without one, the connection will work
+            // but every sync will silently fail to save anything.
+            result.put("warning", "No device in the Registered Devices list below has IP " + ip
+                    + " — syncing will connect, but nothing will be saved until you add or update one to match.");
+        }
+        return result;
+    }
+
+    private boolean hasRegisteredDevice(String ip) {
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM device WHERE ip_address = ?", Integer.class, ip);
+        return count != null && count > 0;
     }
 
     public Map<String, Object> deviceView() {

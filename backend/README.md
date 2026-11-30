@@ -18,7 +18,7 @@ repository root, so the whole system runs at `http://localhost:8080`.
 ## Setup
 
 1. **Database.** Start MySQL in XAMPP. In phpMyAdmin, import
-   `database/payroll_schema.sql`. This creates `Payroll_DB` with every table
+   `database/payroll_schema.sql`. This creates `payroll_system` with every table
    from the paper's data dictionary.
 2. **JACOB.** Unzip `jacob-1.21.zip`. Copy `jacob.jar` and
    `jacob-1.21-x64.dll` into `backend/lib/` (create the folder). This

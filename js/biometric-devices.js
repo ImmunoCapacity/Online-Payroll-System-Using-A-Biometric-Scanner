@@ -121,7 +121,7 @@
                     if (!data.success) { PPToast.error(data.message || 'Could not delete the device.'); return; }
                     devices = data.devices;
                     renderTable();
-                    PPToast.success('Device deleted.');
+                    if (data.warning) { PPToast.error(data.warning); } else { PPToast.success('Device deleted.'); }
                 }).catch(function () {
                     PPToast.error('Could not reach the server.');
                 });
@@ -168,7 +168,7 @@
             devices = data.devices;
             deviceModal.hide();
             renderTable();
-            PPToast.success(editingId ? 'Device updated.' : 'Device added.');
+            if (data.warning) { PPToast.error(data.warning); } else { PPToast.success(editingId ? 'Device updated.' : 'Device added.'); }
         }).catch(function () {
             PPToast.error('Could not reach the server.');
         });
@@ -219,7 +219,11 @@
                 if (!PPValidate.showServerError(connectionForm, data, fields)) PPToast.error(data.message);
                 return;
             }
-            PPToast.success('Connection settings saved. Reconnecting with the new values…');
+            if (data.warning) {
+                PPToast.error(data.warning);
+            } else {
+                PPToast.success('Connection settings saved. Reconnecting with the new values…');
+            }
         }).catch(function () {
             btn.disabled = false;
             PPToast.error('Could not reach the server.');

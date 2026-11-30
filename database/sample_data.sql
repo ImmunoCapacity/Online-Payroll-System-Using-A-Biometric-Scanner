@@ -30,7 +30,7 @@
 -- entered, checked and approved the records).
 -- ---------------------------------------------------------------
 
-USE Payroll_DB;
+USE payroll_system;
 
 SET @master := (SELECT user_id FROM users
                 WHERE role = 'Payroll Master' AND is_active = 1

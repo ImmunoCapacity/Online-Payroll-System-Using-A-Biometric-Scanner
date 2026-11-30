@@ -147,6 +147,24 @@
     }
 
 
+    // A time-in with no time-out, on a day that's already over, almost always
+    // means a tap was missed (device issue, forgot to tap, etc.) rather than a
+    // genuinely zero-hour day — payroll silently pays it as zero hours either
+    // way, so flag it here rather than let it slip through unnoticed.
+    function missingTimeOutBadge(rec) {
+
+        if (!rec.timeIn || rec.timeOut || dbRecordsDate >= today) {
+            return '';
+        }
+
+        return (
+            '<span class="pp-badge pp-badge-late" title="No time-out was recorded for this day — payroll will count 0 hours unless this is corrected.">' +
+            'Missing time-out' +
+            '</span>'
+        );
+    }
+
+
     function typeBadge(type) {
 
         return (
@@ -560,6 +578,7 @@
 
                             <td class="col-time">
                                 ${formatTime12(rec.timeOut)}
+                                ${missingTimeOutBadge(rec)}
                             </td>
 
                             <td class="col-hours">

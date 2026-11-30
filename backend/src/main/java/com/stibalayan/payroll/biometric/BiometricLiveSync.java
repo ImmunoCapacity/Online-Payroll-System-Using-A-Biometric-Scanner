@@ -4,7 +4,6 @@ import com.stibalayan.payroll.common.ApiException;
 import com.stibalayan.payroll.settings.SettingsService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -38,6 +37,10 @@ public class BiometricLiveSync {
 
     private static final long RETRY_MILLIS = 10_000;
     private static final long BUTTON_WAIT_SECONDS = 90;
+    // A single poll failing (e.g. a brief Wi-Fi hiccup on the device's radio) doesn't
+    // mean the device is actually gone — only give up on the session, and flip the UI
+    // to "offline", after this many background polls in a row have failed.
+    private static final int FAILURE_TOLERANCE = 3;
 
     private final BiometricDevice biometricDevice;
     private final SettingsService settings;
@@ -56,6 +59,7 @@ public class BiometricLiveSync {
     private BiometricDevice.Session session;
     private int lastCount = -1;
     private String lastProblem;
+    private int consecutiveFailures;
 
     public BiometricLiveSync(BiometricDevice biometricDevice, SettingsService settings,
                              BiometricSyncService syncService,
@@ -150,21 +154,29 @@ public class BiometricLiveSync {
                 }
                 int count = session.recordCount();
                 if (request != null) {
-                    request.complete(pull(count));
+                    request.complete(pull());
                 } else if (count != lastCount) {
-                    pull(count);
+                    pull();
                 }
+                consecutiveFailures = 0;
                 if (lastProblem != null) {
                     log.info("Biometric live sync is working again.");
                     lastProblem = null;
                 }
             } catch (RuntimeException e) {
-                closeSession();
+                consecutiveFailures++;
+                // An explicit Sync Device click reports failure right away; a background
+                // poll gets a few tries on the same session before it's torn down, so a
+                // one-off hiccup doesn't flip the UI to "offline" and force a reconnect.
+                boolean giveUp = request != null || consecutiveFailures >= FAILURE_TOLERANCE;
                 String problem = e.getMessage() == null ? e.toString() : e.getMessage();
-                if (!problem.equals(lastProblem)) {
-                    log.warn("Biometric live sync failed (retrying every {} s): {}", RETRY_MILLIS / 1000, problem);
+                if (giveUp) {
+                    closeSession();
+                    if (!problem.equals(lastProblem)) {
+                        log.warn("Biometric live sync failed (retrying every {} s): {}", RETRY_MILLIS / 1000, problem);
+                    }
+                    lastProblem = problem;
                 }
-                lastProblem = problem;
                 if (request != null) {
                     request.completeExceptionally(e);
                 }
@@ -173,10 +185,12 @@ public class BiometricLiveSync {
         closeSession();
     }
 
-    private Map<String, Object> pull(int count) {
-        List<AttendanceLog> logs = session.readAttendanceLogs();
-        Map<String, Object> result = syncService.record(logs);
-        lastCount = count;
+    private Map<String, Object> pull() {
+        Map<String, Object> result = session.readAndClear(syncService::record);
+        // The device's log was just cleared (or the clear was skipped and logged, in
+        // which case the same punches simply get re-read next time) — either way, the
+        // next recordCount() reading should be compared against a fresh baseline.
+        lastCount = 0;
 
         Object inserted = result.get("inserted");
         Object updated = result.get("updated_time_out");

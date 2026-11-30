@@ -72,8 +72,16 @@ public class SettingsController {
     @PutMapping("/device")
     @RequireModule(SystemModule.UTILITY)
     public Map<String, Object> saveDevice(@RequestBody SettingsService.DeviceRequest request, HttpServletRequest http) {
-        Map<String, Object> device = settings.saveDevice(request, AuthInterceptor.currentUser(http).id());
+        Map<String, Object> device = new java.util.LinkedHashMap<>(
+                settings.saveDevice(request, AuthInterceptor.currentUser(http).id()));
+        Object warning = device.remove("warning");
         liveSync.reconnect();
-        return Map.of("success", true, "device", device);
+        Map<String, Object> response = new java.util.LinkedHashMap<>();
+        response.put("success", true);
+        response.put("device", device);
+        if (warning != null) {
+            response.put("warning", warning);
+        }
+        return response;
     }
 }

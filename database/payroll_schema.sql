@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------
--- Payroll_DB — Online Payroll System Using a Biometric Scanner
+-- payroll_system — Online Payroll System Using a Biometric Scanner
 -- Follows the Data Dictionary in the capstone paper (Tables 1–10).
 --
 -- Deviations from the paper, and why:
@@ -27,12 +27,12 @@
 -- This one file builds the whole database: every table, column and seed
 -- row. Import it once in phpMyAdmin (XAMPP) or:
 --     mysql -u root < database/payroll_schema.sql
--- Running it again on an existing Payroll_DB only adds missing tables; it
+-- Running it again on an existing payroll_system only adds missing tables; it
 -- does not add new columns to tables that already exist.
 -- ---------------------------------------------------------------
 
-CREATE DATABASE IF NOT EXISTS Payroll_DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE Payroll_DB;
+CREATE DATABASE IF NOT EXISTS payroll_system CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE payroll_system;
 
 -- Table 5. Users — the only accounts that can log in.
 -- role is exactly one of: Payroll Master | Attendance Monitoring Staff | System Administrator

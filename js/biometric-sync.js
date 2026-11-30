@@ -94,11 +94,14 @@
                 document.dispatchEvent(new CustomEvent('pp:dtr-synced'));
 
                 if (window.PPToast) {
-                    PPToast.success(
-                        'Synced ' + result.data.total_logs_from_device + ' log(s) from the device — ' +
+                    var invalid = result.data.skipped_invalid || 0;
+                    var message = 'Synced ' + result.data.total_logs_from_device + ' log(s) from the device — ' +
                         result.data.inserted + ' new, ' +
-                        result.data.skipped_no_matching_employee + ' unmatched.'
-                    );
+                        result.data.skipped_no_matching_employee + ' unmatched' +
+                        (invalid > 0 ? ', ' + invalid + ' dropped (unreadable timestamp).' : '.');
+                    // A dropped punch can no longer be re-read once the device's log is
+                    // cleared, so make sure this is seen rather than just a quiet toast.
+                    if (invalid > 0) { PPToast.error(message); } else { PPToast.success(message); }
                 }
 
                 restoreLater();

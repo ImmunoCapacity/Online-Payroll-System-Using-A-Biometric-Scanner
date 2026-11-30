@@ -6,6 +6,7 @@ import com.stibalayan.payroll.auth.RequireModule;
 import com.stibalayan.payroll.auth.SystemModule;
 import com.stibalayan.payroll.common.ApiException;
 import com.stibalayan.payroll.common.Validation;
+import com.stibalayan.payroll.settings.SettingsService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,10 +46,12 @@ public class DeviceController {
 
     private final DeviceRepository devices;
     private final AuditService audit;
+    private final SettingsService settings;
 
-    public DeviceController(DeviceRepository devices, AuditService audit) {
+    public DeviceController(DeviceRepository devices, AuditService audit, SettingsService settings) {
         this.devices = devices;
         this.audit = audit;
+        this.settings = settings;
     }
 
     public record DeviceRequest(String deviceName, String location, String ipAddress, String status) {
@@ -77,10 +80,12 @@ public class DeviceController {
     @PutMapping("/{id}")
     @Transactional
     public Map<String, Object> update(@PathVariable int id, @RequestBody DeviceRequest request, HttpServletRequest http) {
-        Device d = apply(find(id), request);
+        Device before = find(id);
+        String oldIp = before.getIpAddress();
+        Device d = apply(before, request);
         audit.log(AuthInterceptor.currentUser(http).id(), "Biometric Devices", "Updated device",
                 d.getDeviceName() + " · " + d.getIpAddress() + " · " + d.getStatus());
-        return Map.of("success", true, "devices", views());
+        return inUseWarning(oldIp, d.getIpAddress());
     }
 
     @DeleteMapping("/{id}")
@@ -89,7 +94,26 @@ public class DeviceController {
         Device d = find(id);
         devices.delete(d);
         audit.log(AuthInterceptor.currentUser(http).id(), "Biometric Devices", "Deleted device", d.getDeviceName());
-        return Map.of("success", true, "devices", views());
+        return inUseWarning(d.getIpAddress(), null);
+    }
+
+    /**
+     * Sync Device matches synced punches to a device row by IP — if the row that
+     * matched the live connection settings is removed or re-pointed elsewhere,
+     * syncing keeps connecting but silently stops saving anything, as happened
+     * once already this session. {@code newIp} is null for a delete, or the
+     * saved row's new IP for an update; either way, it no longer being
+     * {@code oldIp} is what actually breaks the match.
+     */
+    private Map<String, Object> inUseWarning(String oldIp, String newIp) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("success", true);
+        response.put("devices", views());
+        if (oldIp.equals(settings.deviceProperties().ip()) && !oldIp.equals(newIp)) {
+            response.put("warning", "This was the device matching the current Connection Settings IP (" + oldIp
+                    + ") — syncing will still connect, but punches won't be saved until a device row with that IP exists again.");
+        }
+        return response;
     }
 
     // ---------------------------------------------------------------
@@ -109,7 +133,8 @@ public class DeviceController {
         if (!STATUSES.contains(status)) {
             throw Validation.invalid("status", "Status must be Active or Inactive.");
         }
-        Integer id = d.getId() == null ? -1 : d.getId();
+        Integer existingId = d.getId();
+        int id = existingId == null ? -1 : existingId;
         if (devices.existsByDeviceNameIgnoreCaseAndIdNot(name, id)) {
             throw Validation.invalid("deviceName", "Another device already has this name.");
         }

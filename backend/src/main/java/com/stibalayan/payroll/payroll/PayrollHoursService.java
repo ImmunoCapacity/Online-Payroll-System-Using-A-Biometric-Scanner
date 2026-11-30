@@ -114,14 +114,22 @@ public class PayrollHoursService {
         for (DailyTimeRecord r : dtr.findByRecordDateBetween(from, to)) {
             String employeeId = r.getFacultyId() != null ? EmployeeId.faculty(r.getFacultyId())
                     : r.getAdminstaffId() != null ? EmployeeId.admin(r.getAdminstaffId()) : null;
-            if (employeeId == null || r.getTimeIn() == null || r.getTimeOut() == null || !r.getTimeOut().isAfter(r.getTimeIn())) {
+            if (employeeId == null || r.getTimeIn() == null || r.getTimeOut() == null) {
+                continue;
+            }
+            // A time-out earlier in the clock than the time-in (e.g. 10 PM to 6 AM)
+            // means the shift crossed midnight, not that the record is invalid —
+            // but cap it at a sane shift length, so a reversed/mistyped time-out
+            // doesn't get credited as a near-24-hour shift instead of being caught.
+            long rawMinutes = minutesWorked(r.getTimeIn(), r.getTimeOut());
+            if (rawMinutes > MAX_SHIFT_MINUTES) {
                 continue;
             }
             // Pay never starts before the official office start time, even if the
             // employee clocked in earlier.
             LocalTime payableIn = r.getTimeIn().isBefore(officeStart) ? officeStart : r.getTimeIn();
             long[] t = office.computeIfAbsent(employeeId, k -> new long[4]);
-            long minutes = r.getTimeOut().isAfter(payableIn) ? Duration.between(payableIn, r.getTimeOut()).toMinutes() : 0;
+            long minutes = minutesWorked(payableIn, r.getTimeOut());
             long overlap = 0;
             t[0] += minutes;
             t[1]++;
@@ -253,6 +261,17 @@ public class PayrollHoursService {
         LocalTime start = aStart.isAfter(bStart) ? aStart : bStart;
         LocalTime end = aEnd.isBefore(bEnd) ? aEnd : bEnd;
         return end.isAfter(start) ? Duration.between(start, end).toMinutes() : 0;
+    }
+
+    // Mirrors BiometricSyncService.MAX_OVERNIGHT_SHIFT: a shift this long or
+    // longer is more likely a reversed/mistyped time than a real overnight one.
+    private static final long MAX_SHIFT_MINUTES = 16 * 60;
+
+    /** Minutes from {@code in} to {@code out}, treating an {@code out} that's earlier
+     * in the clock than {@code in} as crossing into the next day rather than invalid. */
+    private static long minutesWorked(LocalTime in, LocalTime out) {
+        long minutes = Duration.between(in, out).toMinutes();
+        return minutes >= 0 ? minutes : minutes + 24 * 60;
     }
 
     private static BigDecimal hours(long minutes) {
