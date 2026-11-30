@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -30,20 +31,57 @@ public class ReportXlsx {
         this.schoolName = schoolName.isBlank() ? "Payroll Office" : schoolName;
     }
 
+    /**
+     * The main table as the first worksheet, then report.sheets() (if any)
+     * as further worksheets of the same workbook, each with its own title,
+     * filter lines and the "Generated …" line.
+     */
     public byte[] render(ReportTable report, List<String> info, String generated) {
+        List<ReportTable> tables = new ArrayList<>();
+        tables.add(report);
+        if (report.sheets() != null) {
+            tables.addAll(report.sheets());
+        }
+        List<String> names = new ArrayList<>();
+        for (ReportTable t : tables) {
+            names.add(uniqueName(sheetName(t.sheetName() != null && !t.sheetName().isBlank() ? t.sheetName() : t.title()), names));
+        }
+
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
-            put(zip, "[Content_Types].xml", CONTENT_TYPES);
+            put(zip, "[Content_Types].xml", contentTypes(tables.size()));
             put(zip, "_rels/.rels", ROOT_RELS);
             put(zip, "docProps/core.xml", core(report.title()));
-            put(zip, "xl/workbook.xml", workbook(sheetName(report.title())));
-            put(zip, "xl/_rels/workbook.xml.rels", WORKBOOK_RELS);
+            put(zip, "xl/workbook.xml", workbook(names));
+            put(zip, "xl/_rels/workbook.xml.rels", workbookRels(tables.size()));
             put(zip, "xl/styles.xml", STYLES);
-            put(zip, "xl/worksheets/sheet1.xml", sheet(report, info, generated));
+            for (int i = 0; i < tables.size(); i++) {
+                ReportTable t = tables.get(i);
+                put(zip, "xl/worksheets/sheet" + (i + 1) + ".xml", sheet(t, i == 0 ? info : infoOf(t), generated));
+            }
         } catch (IOException e) {
             throw new IllegalStateException("Could not build the Excel report", e);
         }
         return out.toByteArray();
+    }
+
+    /** An extra sheet's filter lines: its non-blank subtitle lines, at most 5. */
+    private static List<String> infoOf(ReportTable t) {
+        List<String> info = new ArrayList<>();
+        if (t.subtitle() != null) {
+            t.subtitle().stream().filter(s -> s != null && !s.isBlank()).limit(5).forEach(info::add);
+        }
+        return info;
+    }
+
+    /** Excel refuses two sheets with the same name (ignoring case): add " (2)", " (3)", … */
+    private static String uniqueName(String name, List<String> taken) {
+        String candidate = name;
+        for (int n = 2; taken.stream().anyMatch(candidate::equalsIgnoreCase); n++) {
+            String suffix = " (" + n + ")";
+            candidate = (name.length() + suffix.length() > 31 ? name.substring(0, 31 - suffix.length()) : name) + suffix;
+        }
+        return candidate;
     }
 
     private String sheet(ReportTable report, List<String> info, String generated) {
@@ -220,35 +258,54 @@ public class ReportXlsx {
                 + "<dc:creator>PayrollPro</dc:creator></cp:coreProperties>";
     }
 
-    private static String workbook(String sheetName) {
+    /** Worksheets rId1…rIdN; the styles part comes after them. */
+    private static String workbook(List<String> sheetNames) {
+        StringBuilder sheets = new StringBuilder();
+        for (int i = 0; i < sheetNames.size(); i++) {
+            sheets.append("<sheet name=\"").append(esc(sheetNames.get(i))).append("\" sheetId=\"").append(i + 1)
+                    .append("\" r:id=\"rId").append(i + 1).append("\"/>");
+        }
         return XML + "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\""
                 + " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
-                + "<sheets><sheet name=\"" + esc(sheetName) + "\" sheetId=\"1\" r:id=\"rId1\"/></sheets>"
+                + "<sheets>" + sheets + "</sheets>"
                 + "</workbook>";
     }
 
-    private static final String XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+    private static String workbookRels(int sheetCount) {
+        StringBuilder rels = new StringBuilder();
+        for (int i = 1; i <= sheetCount; i++) {
+            rels.append("<Relationship Id=\"rId").append(i)
+                    .append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet")
+                    .append(i).append(".xml\"/>");
+        }
+        return XML + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                + rels
+                + "<Relationship Id=\"rId" + (sheetCount + 1) + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
+                + "</Relationships>";
+    }
 
-    private static final String CONTENT_TYPES = XML
-            + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
-            + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
-            + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
-            + "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
-            + "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"
-            + "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
-            + "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
-            + "</Types>";
+    private static String contentTypes(int sheetCount) {
+        StringBuilder sheets = new StringBuilder();
+        for (int i = 1; i <= sheetCount; i++) {
+            sheets.append("<Override PartName=\"/xl/worksheets/sheet").append(i)
+                    .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+        }
+        return XML + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                + "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+                + sheets
+                + "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
+                + "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
+                + "</Types>";
+    }
+
+    private static final String XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
 
     private static final String ROOT_RELS = XML
             + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
             + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>"
             + "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>"
-            + "</Relationships>";
-
-    private static final String WORKBOOK_RELS = XML
-            + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
-            + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>"
-            + "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
             + "</Relationships>";
 
     // Fonts: 0 normal, 1 school (bold 14), 2 title (bold 12), 3 info (italic grey), 4 header (bold white), 5 bold.

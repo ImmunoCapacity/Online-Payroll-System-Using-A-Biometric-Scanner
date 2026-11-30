@@ -232,13 +232,13 @@
         var body = document.getElementById('employeeDaysBody');
 
         if (daysBetween(reportFrom.value, reportTo.value) > MAX_DAY_DETAIL_DAYS) {
-            body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">' +
+            body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">' +
                 'Pick a narrower date range above (at most two months) to see daily time in/out.</td></tr>';
             employeeDaysModal.show();
             return;
         }
 
-        body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Loading…</td></tr>';
+        body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Loading…</td></tr>';
         employeeDaysModal.show();
         fetch('api/dtr/employee-days?employeeId=' + encodeURIComponent(employeeId) +
             '&from=' + reportFrom.value + '&to=' + reportTo.value)
@@ -246,22 +246,29 @@
             .then(function (data) {
                 if (!data.success) throw new Error(data.message);
                 if (!data.attendance.days.length) {
-                    body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No days in this range.</td></tr>';
+                    body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No days in this range.</td></tr>';
                     return;
                 }
-                body.innerHTML = data.attendance.days.map(function (d) {
-                    var date = new Date(d.date + 'T00:00:00');
+                // Same rows as this employee's sheet in Export Excel: working days only.
+                var days = data.attendance.days.filter(function (d) { return INDIVIDUAL_STATUSES.indexOf(d.status) !== -1; });
+                if (!days.length) {
+                    body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">No working days in this range.</td></tr>';
+                    return;
+                }
+                body.innerHTML = days.map(function (d) {
                     return '<tr>' +
-                        '<td>' + date.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + '</td>' +
-                        '<td>' + time12(d.timeIn) + '</td>' +
-                        '<td>' + time12(d.timeOut) + '</td>' +
-                        '<td class="col-num">' + hoursText(d.hours) + '</td>' +
+                        '<td>' + escapeHtml(emp.employeeNumber) + '</td>' +
+                        '<td>' + escapeHtml(emp.employeeName) + '</td>' +
+                        '<td>' + escapeHtml(emp.type) + '</td>' +
+                        '<td>' + mmddyyyy(d.date) + '</td>' +
+                        '<td>' + (timeLower(d.timeIn) || '—') + '</td>' +
+                        '<td>' + (timeLower(d.timeOut) || '—') + '</td>' +
                         '<td>' + dayStatusBadge(d.status) + (d.manual ? ' <span class="text-muted small"><i class="bi bi-pencil-fill"></i> Manual</span>' : '') + '</td>' +
                     '</tr>';
                 }).join('');
             })
             .catch(function (error) {
-                body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">' +
+                body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">' +
                     escapeHtml((error && error.message) || 'Could not load daily attendance.') + '</td></tr>';
             });
     }
@@ -284,6 +291,61 @@
         return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }
 
+    /** "2026-12-01" → "12/01/2026" (Individual sheet's Date column). */
+    function mmddyyyy(iso) {
+        var p = String(iso).split('-');
+        return p[1] + '/' + p[2] + '/' + p[0];
+    }
+
+    /** "08:00" → "8:00 am" (Individual sheet's Time-in / Time-out). */
+    function timeLower(hhmm) {
+        if (!hhmm) return '';
+        var p = hhmm.split(':').map(Number);
+        return (p[0] % 12 || 12) + ':' + String(p[1]).padStart(2, '0') + (p[0] < 12 ? ' am' : ' pm');
+    }
+
+    // Working days only: rest days, days before hiring and future days are left out.
+    var INDIVIDUAL_STATUSES = ['present', 'late', 'absent', 'leave'];
+
+    /**
+     * One sheet per employee, named after them, in the same order as the
+     * Overall sheet: one row per working day in the chosen dates —
+     * # | Employee ID | Employee Name | Position | Date | Time-in | Time-out | Status.
+     * (Two employees with the same name get "Name (2)" — see ReportXlsx.)
+     */
+    function individualSheets(rows, subtitle) {
+        return Promise.all(rows.map(function (e) {
+            return fetch('api/dtr/employee-days?employeeId=' + encodeURIComponent(e.employeeId) +
+                    '&from=' + reportFrom.value + '&to=' + reportTo.value)
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    if (!data.success) throw new Error(data.message || 'Could not load ' + e.employeeName + '\'s attendance.');
+                    return data.attendance.days;
+                });
+        })).then(function (daysByEmployee) {
+            return rows.map(function (e, i) {
+                var lines = [];
+                daysByEmployee[i].forEach(function (d) {
+                    if (INDIVIDUAL_STATUSES.indexOf(d.status) === -1) return;
+                    lines.push([lines.length + 1, e.employeeNumber, e.employeeName, e.type, mmddyyyy(d.date),
+                        timeLower(d.timeIn), timeLower(d.timeOut), DAY_STATUS[d.status][1]]);
+                });
+                return {
+                    title: 'Attendance Report — ' + e.employeeName,
+                    sheetName: e.employeeName,
+                    subtitle: [subtitle, e.employeeNumber + '   |   ' + e.type],
+                    columns: [
+                        { label: '#', kind: 'number' }, { label: 'EMPLOYEE ID', kind: 'text' }, { label: 'EMPLOYEE NAME', kind: 'text' },
+                        { label: 'POSITION', kind: 'text' }, { label: 'DATE', kind: 'text' }, { label: 'TIME-IN', kind: 'text' },
+                        { label: 'TIME-OUT', kind: 'text' }, { label: 'STATUS', kind: 'text' }
+                    ],
+                    rows: lines,
+                    totals: null
+                };
+            });
+        });
+    }
+
     function exportReport(format, button) {
         var type = reportType.value;
         var rows = employees.filter(function (e) { return type === 'all' || e.type === type; });
@@ -298,12 +360,17 @@
         button.disabled = true;
         button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Exporting…';
 
-        fetch('api/reports/export', {
+        // Excel: the overall summary (sheet "Overall") plus one sheet per employee
+        // (named after them) with their day-by-day attendance, in one workbook.
+        (format === 'xlsx' ? individualSheets(rows, subtitle) : Promise.resolve(null)).then(function (individual) {
+            return fetch('api/reports/export', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 format: format,
                 title: 'Attendance Report',
+                sheetName: 'Overall',
+                sheets: individual,
                 subtitle: [subtitle],
                 columns: [
                     { label: 'EMP. ID', kind: 'text' }, { label: 'EMPLOYEE NAME', kind: 'text' }, { label: 'POSITION', kind: 'text' },
@@ -321,6 +388,7 @@
                         return rows.reduce(function (s, e) { return s + (Number(byEmployee[e.employeeId]) || 0); }, 0).toFixed(2);
                     }))
             })
+            });
         })
             .then(function (response) {
                 if (!response.ok) {
@@ -351,6 +419,7 @@
     window.addEventListener('beforeprint', function () {
         document.getElementById('printSubtitle').textContent = longDate(reportFrom.value) + ' – ' + longDate(reportTo.value) +
             (reportType.value === 'all' ? '' : '   |   ' + reportType.selectedOptions[0].textContent.trim());
+        document.getElementById('printGenerated').textContent = PayrollProLayout.generatedStamp();
     });
     document.getElementById('printReport').addEventListener('click', function () { window.print(); });
 

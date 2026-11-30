@@ -36,6 +36,8 @@ public class ReportExportController {
 
     private static final int MAX_COLUMNS = 20;
     private static final int MAX_ROWS = 10_000;
+    /** Excel: worksheets besides the main one (e.g. Attendance Report → one per employee). */
+    private static final int MAX_EXTRA_SHEETS = 500;
     private static final MediaType XLSX =
             MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
@@ -55,18 +57,17 @@ public class ReportExportController {
         if (!format.equals("pdf") && !format.equals("xlsx")) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Choose PDF or Excel.");
         }
-        if (report.title() == null || report.title().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "The report has no title.");
-        }
-        if (report.columns() == null || report.columns().isEmpty() || report.columns().size() > MAX_COLUMNS) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "The report has no columns.");
-        }
-        if (report.columns().stream().anyMatch(c -> c == null || c.label() == null)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Every column needs a name.");
-        }
-        if (report.rows() == null || report.rows().size() > MAX_ROWS
-                || report.rows().stream().anyMatch(r -> r == null)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "The report is too large to export.");
+        check(report);
+        if (report.sheets() != null) {
+            if (report.sheets().size() > MAX_EXTRA_SHEETS) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "The report has too many sheets.");
+            }
+            for (ReportTable sheet : report.sheets()) {
+                if (sheet == null) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "The report has an empty sheet.");
+                }
+                check(sheet);
+            }
         }
 
         SessionUser user = AuthInterceptor.currentUser(http);
@@ -91,6 +92,23 @@ public class ReportExportController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name).build().toString())
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(file);
+    }
+
+    /** Title, 1–20 named columns and at most MAX_ROWS rows — for the main table and each extra sheet. */
+    private static void check(ReportTable report) {
+        if (report.title() == null || report.title().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "The report has no title.");
+        }
+        if (report.columns() == null || report.columns().isEmpty() || report.columns().size() > MAX_COLUMNS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "The report has no columns.");
+        }
+        if (report.columns().stream().anyMatch(c -> c == null || c.label() == null)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Every column needs a name.");
+        }
+        if (report.rows() == null || report.rows().size() > MAX_ROWS
+                || report.rows().stream().anyMatch(r -> r == null)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "The report is too large to export.");
+        }
     }
 
     /** Relative column widths from the longest text in each column. */

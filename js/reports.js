@@ -866,6 +866,7 @@
     window.addEventListener('beforeprint', function () {
         setText('printTitle', reportDefinitions[currentReport].title);
         setText('printSubtitle', filterLines().join(''));
+        setText('printGenerated', PayrollProLayout.generatedStamp());
     });
 
     $('printReport').addEventListener('click', function () { window.print(); });

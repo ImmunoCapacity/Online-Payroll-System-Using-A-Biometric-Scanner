@@ -10,13 +10,21 @@ import java.util.List;
  * kind of a column: "text", "money" (two decimals) or "number".
  * Cells of money and number columns are numbers (or null); totals has one
  * entry per column, null where the column has no total.
+ *
+ * Excel only: sheetName names this table's worksheet (default: from the
+ * title), and sheets adds more worksheets to the same workbook — e.g. the
+ * Attendance Report's overall summary plus one sheet per employee.
+ * Each extra sheet is a ReportTable of its own (its format and sheets are
+ * ignored). PDF exports use only the main table.
  */
 public record ReportTable(String format,
                           String title,
                           List<String> subtitle,
                           List<Column> columns,
                           List<List<Object>> rows,
-                          List<Object> totals) {
+                          List<Object> totals,
+                          String sheetName,
+                          List<ReportTable> sheets) {
 
     public record Column(String label, String kind) {
 
