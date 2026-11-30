@@ -41,7 +41,7 @@
     var view = 'day';
     var rows = [];
     var openClassId = null;
-    var roomFloor = {};        // room name -> floor level (Room Maintenance, api/rooms)
+    var roomFloor = {};        // room name -> floor level (Maintenance → Rooms, api/rooms)
     var defaultTimeFloor = true; // first load of a faculty member: default to the earliest time + lowest floor
 
     var el = function (id) { return document.getElementById(id); };
@@ -154,7 +154,7 @@
         return ka !== kb ? ka - kb : String(a).localeCompare(String(b));
     }
 
-    /** Room Maintenance (api/rooms): each room's floor level, for the Floor filter below. */
+    /** Maintenance → Rooms (api/rooms): each room's floor level, for the Floor filter below. */
     function loadRooms() {
         return api('api/rooms').then(function (data) {
             roomFloor = {};

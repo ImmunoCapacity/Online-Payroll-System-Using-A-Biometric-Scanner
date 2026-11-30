@@ -30,8 +30,10 @@ public enum SystemModule {
     FACULTY_SCHEDULE_DELETE(Roles.ATTENDANCE_MONITORING_STAFF),
     /** Entering the beginning and ending classroom checks. */
     FACULTY_TEACHING_HOURS(Roles.PAYROLL_MASTER, Roles.ATTENDANCE_MONITORING_STAFF),
-    /** Room Maintenance (Daily Time Record menu) — the rooms offered as a class's Room in Faculty Schedule. */
+    /** Maintenance → Rooms — the rooms offered as a class's Room in Faculty Schedule. */
     ROOM_MANAGEMENT(Roles.PAYROLL_MASTER, Roles.ATTENDANCE_MONITORING_STAFF),
+    /** Maintenance → Semesters — adding/editing/removing terms (listing them only needs FACULTY_SCHEDULE). */
+    SEMESTER_MANAGEMENT(Roles.ATTENDANCE_MONITORING_STAFF),
     MAINTENANCE(Roles.PAYROLL_MASTER),
     DEDUCTION_TABLES(Roles.PAYROLL_MASTER),
     PAYROLL(Roles.PAYROLL_MASTER),

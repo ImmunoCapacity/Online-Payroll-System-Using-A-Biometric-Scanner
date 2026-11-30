@@ -557,3 +557,8 @@
     color: var(--pp-text-muted);
 }
 
+
+/* Faculty Schedule: semester filter, wide enough for "1st Semester 2026–2027 (current)". */
+.fm-semester-filter {
+    min-width: 17rem;
+}

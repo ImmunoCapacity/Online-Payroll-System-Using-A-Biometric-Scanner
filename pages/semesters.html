@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="js/auth-guard.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Semesters — PayrollPro</title>
+    <link rel="icon" type="image/png" href="sti_logo.png">
+    <link href="vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+    <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="vendor/flatpickr/flatpickr.min.css" rel="stylesheet">
+    <link href="css/date-picker.css" rel="stylesheet">
+    <link href="css/payrollpro.css" rel="stylesheet">
+    <link href="css/faculty-modules.css" rel="stylesheet">
+    <link href="css/maintenance.css" rel="stylesheet">
+</head>
+<body class="pp-app pp-app-shell">
+
+    <div id="pp-sidebar-mount"></div>
+
+    <div class="pp-shell-main">
+        <div id="pp-topbar-mount"></div>
+
+        <main class="pp-content">
+            <header class="pp-content-header">
+                <h1 class="pp-content-title">Semesters</h1>
+                <p class="pp-content-subtitle">The school's terms and their dates. Faculty Schedule can show classes by semester.</p>
+            </header>
+
+            <div class="pp-maint-layout">
+                <div class="pp-maint-panel">
+                    <section class="pp-maint-section" aria-labelledby="semestersTitle">
+                        <div class="pp-maint-section-header">
+                            <div>
+                                <h2 class="pp-maint-section-title" id="semestersTitle">Semesters</h2>
+                                <p class="pp-maint-section-desc">The current semester is the one Faculty Schedule shows first.</p>
+                            </div>
+                            <button type="button" class="btn btn-pp-maint-add" id="btnAddSemester">
+                                <i class="bi bi-plus-lg me-1"></i> Add Semester
+                            </button>
+                        </div>
+                        <p class="pp-table-hint pp-maint-hint"><i class="bi bi-hand-index" aria-hidden="true"></i> <span>Click a row to edit it.</span></p>
+                        <div class="pp-maint-table-wrap">
+                            <table class="pp-table pp-table-maint w-100">
+                                <thead>
+                                    <tr>
+                                        <th>Term</th>
+                                        <th>School Year</th>
+                                        <th>Start Date</th>
+                                        <th>End Date</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="semestersBody"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Semester Modal -->
+    <div class="modal fade pp-modal" id="semesterModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="semesterModalTitle">Add Semester</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="semesterForm" novalidate>
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label for="semesterTerm" class="pp-form-label">Term</label>
+                                <select class="form-select pp-form-select" id="semesterTerm" data-label="Term" required>
+                                    <option value="" hidden>Select term</option>
+                                    <option>1st Semester</option>
+                                    <option>2nd Semester</option>
+                                    <option>Summer</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="semesterSchoolYear" class="pp-form-label">School Year</label>
+                                <input type="text" class="form-control pp-form-control" id="semesterSchoolYear" maxlength="9" data-validate="text" data-label="School year" placeholder="e.g. 2026-2027" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="semesterStart" class="pp-form-label">Start Date</label>
+                                <input type="date" class="form-control pp-form-control" id="semesterStart" data-validate="date" data-label="Start date" min="2000-01-01" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="semesterEnd" class="pp-form-label">End Date</label>
+                                <input type="date" class="form-control pp-form-control" id="semesterEnd" data-validate="date" data-label="End date" data-after="semesterStart" required>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input" id="semesterCurrent">
+                                    <label class="form-check-label pp-form-label mb-0" for="semesterCurrent">Current semester</label>
+                                </div>
+                                <div class="form-text mt-1">Faculty Schedule shows this semester first. Marking it current unmarks the previous one.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer justify-content-center">
+                        <button type="button" class="btn btn-pp-modal-remove d-none" id="semesterRemoveBtn">Remove</button>
+                        <button type="submit" class="btn btn-pp-primary">Save Semester</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script src="vendor/flatpickr/flatpickr.min.js"></script>
+    <script src="js/date-picker.js"></script>
+    <script src="js/confirm-modal.js"></script>
+    <script src="js/toast.js"></script>
+    <script src="js/payrollpro-layout.js"></script>
+    <script src="js/form-validation.js"></script>
+    <script src="js/semesters.js"></script>
+</body>
+</html>

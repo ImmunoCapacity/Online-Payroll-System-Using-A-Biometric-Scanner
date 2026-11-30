@@ -41,8 +41,11 @@
     var INACTIVE = ['Inactive', 'Resigned', 'Terminated'];
 
     var teachers = [];
-    var rooms = [];           // from Room Maintenance (api/rooms)
-    var weekCounts = {};      // employeeId -> classes this week
+    var rooms = [];           // from Maintenance → Rooms (api/rooms)
+    var weekCounts = {};      // employeeId -> classes this week (or in the chosen semester)
+    var semesters = [];       // from Maintenance → Semesters (api/semesters)
+    var semesterId = '';      // chosen semester ('' = no semester: this week / any date)
+    var lastAnchor = '';      // the date the schedule is showing (restored if a typed date is rejected)
     var teacher = null;       // the faculty member being viewed
     var view = 'week';
     var classes = [];
@@ -132,7 +135,7 @@
     function setRoomValue(name) {
         var select = el('classRoom');
         if (name && !rooms.some(function (r) { return r.name === name; })) {
-            select.insertAdjacentHTML('beforeend', '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + ' (not in Room Maintenance)</option>');
+            select.insertAdjacentHTML('beforeend', '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + ' (not in Rooms)</option>');
         }
         select.value = name || '';
     }
@@ -166,11 +169,81 @@
     }
 
     // ---------------------------------------------------------------
+    // Semester filter (Maintenance → Semesters)
+    // ---------------------------------------------------------------
+
+    function semester() {
+        return semesters.find(function (s) { return String(s.id) === String(semesterId); }) || null;
+    }
+
+    function loadSemesters() {
+        return api('api/semesters').then(function (data) {
+            semesters = data.success ? data.semesters : [];
+        }).catch(function () { semesters = []; }).then(function () {
+            var options = semesters.map(function (s) {
+                return '<option value="' + s.id + '">' + escapeHtml(s.label) + (s.current ? ' (current)' : '') + '</option>';
+            }).join('');
+            el('semesterFilter').innerHTML = '<option value="">This week</option>' + options;
+            el('semesterFilterSchedule').innerHTML = '<option value="">Any date</option>' + options;
+            // A link to a specific date (?date=) opens the semester containing it; otherwise the current one.
+            var linked = new URLSearchParams(window.location.search).get('date');
+            var start = linked
+                ? semesters.find(function (s) { return linked >= s.startDate && linked <= s.endDate; })
+                : semesters.find(function (s) { return s.current; });
+            setSemester(start ? String(start.id) : '');
+        });
+    }
+
+    /** Chooses a semester in both dropdowns and keeps the date picker inside it. */
+    function setSemester(id) {
+        semesterId = id || '';
+        el('semesterFilter').value = semesterId;
+        el('semesterFilterSchedule').value = semesterId;
+        var s = semester();
+        el('classCountHeader').textContent = s ? 'Classes This Semester' : 'Classes This Week';
+        if (anchorDate._flatpickr) {
+            anchorDate._flatpickr.set('minDate', s ? s.startDate : null);
+            anchorDate._flatpickr.set('maxDate', s ? s.endDate : null);
+        }
+        anchorDate.min = s ? s.startDate : '';
+        anchorDate.max = s ? s.endDate : '';
+        clampAnchor();
+    }
+
+    /** Moves the date into the chosen semester: today if it's inside, else the semester's first day. */
+    function clampAnchor() {
+        var s = semester();
+        if (!s) return;
+        var a = anchorDate.value || iso(new Date());
+        if (a < s.startDate || a > s.endDate) {
+            var today = iso(new Date());
+            a = today >= s.startDate && today <= s.endDate ? today : s.startDate;
+        }
+        setAnchor(a);
+    }
+
+    function setAnchor(value) {
+        if (anchorDate._flatpickr) anchorDate._flatpickr.setDate(value, false);
+        else anchorDate.value = value;
+    }
+
+    /** Previous/Next/Today only lead to dates inside the chosen semester. */
+    function updateRangeButtons() {
+        var s = semester();
+        var r = range();
+        var today = iso(new Date());
+        el('prevRange').disabled = !!(s && r.from <= s.startDate);
+        el('nextRange').disabled = !!(s && r.to >= s.endDate);
+        el('todayBtn').disabled = !!(s && (today < s.startDate || today > s.endDate));
+    }
+
+    // ---------------------------------------------------------------
     // 1. Faculty list
     // ---------------------------------------------------------------
 
     function loadTeachers() {
-        var week = thisWeek();
+        var s = semester();
+        var week = s ? { from: s.startDate, to: s.endDate } : thisWeek();
         return Promise.all([
             api('api/faculty-schedule/teachers'),
             api('api/faculty-schedule/classes?from=' + week.from + '&to=' + week.to)
@@ -277,17 +350,24 @@
 
     function loadClasses() {
         if (!teacher) return Promise.resolve();
+        clampAnchor();
+        lastAnchor = anchorDate.value;
         var r = range();
-        el('rangeLabel').textContent = view === 'day'
+        var s = semester();
+        el('rangeLabel').textContent = (view === 'day'
             ? prettyDate(r.from)
-            : 'Week of ' + prettyDate(r.from) + ' – ' + prettyDate(r.to);
+            : 'Week of ' + prettyDate(r.from) + ' – ' + prettyDate(r.to)) + (s ? ' · ' + s.label : '');
+        updateRangeButtons();
         classBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">Loading classes…</td></tr>';
         emptyState.classList.add('d-none');
 
         return api('api/faculty-schedule/classes?from=' + r.from + '&to=' + r.to + '&employeeId=' + encodeURIComponent(teacher.id))
             .then(function (data) {
                 if (!data.success) throw new Error(data.message || 'Could not load classes.');
-                classes = data.classes;
+                // A week at the edge of the chosen semester: only its days inside the semester.
+                classes = s ? data.classes.filter(function (c) {
+                    return c.classDate >= s.startDate && c.classDate <= s.endDate;
+                }) : data.classes;
                 renderClasses();
             })
             .catch(function (error) {
@@ -635,6 +715,20 @@
     el('facultySearch').addEventListener('input', renderFacultyList);
     el('facultyTypeFilter').addEventListener('change', renderFacultyList);
 
+    // The same semester applies to the list and to each faculty member's schedule.
+    el('semesterFilter').addEventListener('change', function () {
+        setSemester(el('semesterFilter').value);
+        el('facultyBody').innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Loading faculty…</td></tr>';
+        loadTeachers().then(renderFacultyList).catch(function (error) {
+            PPToast.error(error.message || 'Could not load faculty.');
+        });
+    });
+    el('semesterFilterSchedule').addEventListener('change', function () {
+        setSemester(el('semesterFilterSchedule').value);
+        loadClasses();
+        loadTeachers().catch(function () { /* the list reloads when shown again */ });
+    });
+
     if (canArchive) {
         el('btnArchiveAllSchedules').classList.remove('d-none');
         el('btnArchiveAllSchedules').addEventListener('click', function () {
@@ -765,7 +859,13 @@
         loadClasses();
     });
     anchorDate.addEventListener('change', function () {
-        if (anchorDate.value) loadClasses();
+        if (anchorDate.value) {
+            loadClasses();
+        } else if (lastAnchor) {
+            // A typed date outside the chosen semester is rejected by the
+            // calendar, leaving the box empty: put back the date being shown.
+            setAnchor(lastAnchor);
+        }
     });
 
     classBody.addEventListener('click', function (e) {
@@ -795,7 +895,7 @@
 
     el('facultyBody').innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Loading faculty…</td></tr>';
     loadRooms();
-    Promise.all([PayrollProLayout.loadStaffTypeLabels(), PayrollProLayout.loadEmployeeTypeOptions()]).then(function (results) {
+    Promise.all([PayrollProLayout.loadStaffTypeLabels(), PayrollProLayout.loadEmployeeTypeOptions(), loadSemesters()]).then(function (results) {
         PayrollProLayout.populateEmployeeTypeSelect(el('facultyTypeFilter'), results[1]);
         return loadTeachers();
     })

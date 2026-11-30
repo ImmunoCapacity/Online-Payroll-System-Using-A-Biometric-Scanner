@@ -837,14 +837,30 @@ ALTER TABLE faculty_class_schedule ADD COLUMN IF NOT EXISTS series_id INT NULL A
 UPDATE faculty_class_schedule SET series_id = class_schedule_id WHERE series_id IS NULL;
 CREATE INDEX IF NOT EXISTS idx_fcs_series ON faculty_class_schedule (series_id);
 
--- Room Maintenance (Daily Time Record menu): the rooms offered as a class's
--- Room in Faculty Schedule, each with a floor level so Faculty Teaching
--- Hours can filter/group classes by floor (databases created before this
--- existed).
+-- Maintenance → Rooms (Attendance Monitoring Staff): the rooms offered as a
+-- class's Room in Faculty Schedule, each with a floor level so Faculty
+-- Teaching Hours can filter/group classes by floor (databases created
+-- before this existed).
 CREATE TABLE IF NOT EXISTS room (
     room_id     INT AUTO_INCREMENT PRIMARY KEY,
     room_name   VARCHAR(50) NOT NULL UNIQUE,
     floor_level VARCHAR(20) NOT NULL
+) ENGINE=InnoDB;
+
+-- Maintenance → Semesters (Attendance Monitoring Staff): the school's terms,
+-- e.g. 1st Semester of 2026–2027 from Aug 10 to Dec 18. Faculty Schedule
+-- filters classes by a semester's dates. At most one is_current = 1 (kept
+-- so by the server). Nothing references this table, so a semester can be
+-- removed freely.
+CREATE TABLE IF NOT EXISTS semester (
+    semester_id INT AUTO_INCREMENT PRIMARY KEY,
+    term        VARCHAR(20) NOT NULL,          -- 1st Semester | 2nd Semester | Summer
+    school_year VARCHAR(9)  NOT NULL,          -- e.g. 2026-2027
+    start_date  DATE        NOT NULL,
+    end_date    DATE        NOT NULL,
+    is_current  TINYINT(1)  NOT NULL DEFAULT 0,
+    created_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_semester_term (school_year, term)
 ) ENGINE=InnoDB;
 
 -- Faculty Teaching Hours: minutes left before the scheduled end, recorded
@@ -853,15 +869,15 @@ CREATE TABLE IF NOT EXISTS room (
 ALTER TABLE faculty_teaching_attendance ADD COLUMN IF NOT EXISTS early_leave_minutes INT NOT NULL DEFAULT 0 AFTER end_checked_by;
 
 -- Leave Category Maintenance: which paid categories convert unused credits to
--- cash on the employee's hire-date anniversary (databases created before
+-- cash every January (databases created before
 -- this existed).
 ALTER TABLE leave_category ADD COLUMN IF NOT EXISTS is_convertible TINYINT(1) NOT NULL DEFAULT 0 AFTER paid_days;
 
 -- Leave Credit conversion (cash-out of unused leave credits): computed
--- automatically in Payroll Processing whenever an admin employee's
--- hire-date anniversary falls inside the pay period being run, for each
--- convertible paid category. covered_year is the calendar year just
--- completed as of that anniversary (its leave_credit balance is what gets
+-- automatically in Payroll Processing every January, when the pay period
+-- being run includes January 1, for each admin employee and each
+-- convertible paid category. covered_year is the calendar year that just
+-- ended (its leave_credit balance is what gets
 -- cashed out); recording a row here also resets that year's leave_credit
 -- override to 0 remaining, so it is never counted or paid again. Recorded
 -- only once the pay period is released (payroll_run_id), same as when loan

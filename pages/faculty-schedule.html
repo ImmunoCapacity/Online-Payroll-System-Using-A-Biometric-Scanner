@@ -60,6 +60,12 @@
                                     <option value="all" hidden data-hint>All positions</option>
                                 </select>
                             </div>
+                            <div class="pp-filter-group">
+                                <label for="semesterFilter" class="pp-form-label">Semester</label>
+                                <select class="form-select pp-form-select fm-semester-filter" id="semesterFilter">
+                                    <option value="">This week</option>
+                                </select>
+                            </div>
                         </div>
 
                         <p class="pp-table-hint">
@@ -73,7 +79,7 @@
                                         <th>Employee ID</th>
                                         <th>Faculty</th>
                                         <th>Position</th>
-                                        <th class="text-end">Classes This Week</th>
+                                        <th class="text-end" id="classCountHeader">Classes This Week</th>
                                     </tr>
                                 </thead>
                                 <tbody id="facultyBody"></tbody>
@@ -195,6 +201,12 @@
                                             <button type="button" class="btn btn-pp-outline" id="nextRange" aria-label="Next"><i class="bi bi-chevron-right"></i></button>
                                             <button type="button" class="btn btn-pp-outline" id="todayBtn">Today</button>
                                         </div>
+                                    </div>
+                                    <div class="pp-filter-group">
+                                        <label for="semesterFilterSchedule" class="pp-form-label">Semester</label>
+                                        <select class="form-select pp-form-select fm-semester-filter" id="semesterFilterSchedule">
+                                            <option value="">Any date</option>
+                                        </select>
                                     </div>
                                 </div>
 

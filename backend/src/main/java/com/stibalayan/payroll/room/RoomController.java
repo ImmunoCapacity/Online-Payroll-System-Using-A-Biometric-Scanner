@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Room Maintenance (table room) — Daily Time Record menu, Attendance
+ * Maintenance → Rooms (table room) — Attendance
  * Monitoring Staff and Payroll Master. The rooms offered as a class's Room
  * in Faculty Schedule, and how Faculty Teaching Hours groups classes by
  * floor level.

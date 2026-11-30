@@ -37,8 +37,19 @@
         items: [
             { key: 'biometric', label: 'Biometric Records', icon: 'bi-fingerprint' },
             { key: 'schedule', label: 'Faculty Schedule', icon: 'bi-calendar-week', href: 'faculty-schedule.html' },
-            { key: 'teaching', label: 'Faculty Teaching Hours', icon: 'bi-person-workspace', href: 'teaching-hours.html' },
-            { key: 'rooms', label: 'Room Maintenance', icon: 'bi-door-open', href: 'room-maintenance.html' }
+            { key: 'teaching', label: 'Faculty Teaching Hours', icon: 'bi-person-workspace', href: 'teaching-hours.html' }
+        ]
+    };
+
+    // Attendance Monitoring Staff → Maintenance: reference data for Faculty Schedule.
+    var STAFF_MAINTENANCE_SUBMENU = {
+        groupClass: 'pp-staff-maint-sidebar-group',
+        linkClass: 'pp-staff-maint-sidebar-link',
+        dataKey: 'maintenance',
+        hrefFor: function (key) { return key === 'semesters' ? 'semesters.html' : 'room-maintenance.html'; },
+        items: [
+            { key: 'rooms', label: 'Rooms', icon: 'bi-door-open', href: 'room-maintenance.html' },
+            { key: 'semesters', label: 'Semesters', icon: 'bi-calendar-range', href: 'semesters.html' }
         ]
     };
 
@@ -238,6 +249,14 @@
             label: 'Attendance Recording',
             icon: 'bi-pencil-square',
             href: 'dtr.html?section=manual'
+        },
+
+        {
+            id: 'maintenance',
+            label: 'Maintenance',
+            icon: 'bi-sliders',
+            href: 'room-maintenance.html',
+            submenu: STAFF_MAINTENANCE_SUBMENU
         },
 
         {

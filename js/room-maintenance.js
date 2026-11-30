@@ -1,5 +1,5 @@
 /**
- * Room Maintenance (api/rooms) — the rooms offered as a class's Room in
+ * Maintenance → Rooms (api/rooms) — the rooms offered as a class's Room in
  * Faculty Schedule, each with a floor level. A room can be added, edited
  * (renamed and/or moved to another floor — classes using it follow the
  * rename) and removed, as long as no scheduled class still uses it.
@@ -8,7 +8,7 @@
     'use strict';
 
     PayrollProLayout.init({
-        activeNav: 'dtr',
+        activeNav: 'maintenance',
         institution: {
             name: 'STI Balayan',
             short: 'STI'
