@@ -37,7 +37,8 @@
     var teachers = [];
     var weekStats = {};       // employeeId -> { classes, needsChecks, pending } this week
     var onCampusByEmployee = {}; // employeeId -> { timeIn, timeOut } today (api/teaching-hours/on-campus)
-    var teacher = null;       // the faculty member being viewed
+    var teacher = null;       // the faculty member being viewed ({ id: null } during Classroom Rounds)
+    var rounds = false;       // Classroom Rounds: every faculty member's classes for one day, in route order
     var view = 'day';
     var rows = [];
     var openClassId = null;
@@ -229,6 +230,7 @@
     }
 
     function showFaculty(employeeId) {
+        rounds = false;
         teacher = teachers.find(function (t) { return t.id === employeeId; });
         if (!teacher) {
             showList();
@@ -237,6 +239,7 @@
         }
         listView.classList.add('d-none');
         facultyView.classList.remove('d-none');
+        el('viewToggleGroup').classList.remove('d-none');
         window.scrollTo(0, 0);
         el('facultyName').textContent = teacher.displayName;
         el('facultyMeta').innerHTML = escapeHtml(teacher.employeeNumber) + ' · ' + employeeStatusBadge(teacher.status);
@@ -244,7 +247,49 @@
         load();
     }
 
+    /**
+     * Classroom Rounds: one day, every faculty member's classes, in the
+     * order the staff walks them — earliest time first, then lowest floor,
+     * then room — opening on the earliest time and lowest floor. Day view
+     * only (a week timetable of everyone's classes would be unreadable).
+     */
+    function showRounds() {
+        rounds = true;
+        teacher = { id: null };
+        setView('day');
+        listView.classList.add('d-none');
+        facultyView.classList.remove('d-none');
+        el('viewToggleGroup').classList.add('d-none');
+        window.scrollTo(0, 0);
+        el('facultyName').textContent = 'Classroom Rounds';
+        el('facultyMeta').textContent = 'Every faculty member\'s classes for the day, by time, then floor, then room.';
+        defaultTimeFloor = true;
+        load();
+    }
+
+    function setView(value) {
+        view = value;
+        document.querySelectorAll('.fm-view-toggle [data-view]').forEach(function (b) {
+            b.classList.toggle('active', b.dataset.view === value);
+        });
+    }
+
+    /** Route order: date, start time, floor (lowest first, rooms without a floor last), room (Room 2 before Room 10), faculty. */
+    function compareRoute(a, b) {
+        if (a.classDate !== b.classDate) return a.classDate < b.classDate ? -1 : 1;
+        if (a.scheduledStart !== b.scheduledStart) return a.scheduledStart < b.scheduledStart ? -1 : 1;
+        var byFloor = compareFloors(roomFloor[a.room] || '', roomFloor[b.room] || '');
+        if (byFloor !== 0) return byFloor;
+        if ((a.room || '') !== (b.room || '')) {
+            if (!a.room) return 1;
+            if (!b.room) return -1;
+            return a.room.localeCompare(b.room, undefined, { numeric: true, sensitivity: 'base' });
+        }
+        return String(a.employeeName || '').localeCompare(String(b.employeeName || ''));
+    }
+
     function showList() {
+        rounds = false;
         teacher = null;
         facultyView.classList.add('d-none');
         listView.classList.remove('d-none');
@@ -259,7 +304,7 @@
             : 'Week of ' + prettyDate(r.from) + ' – ' + prettyDate(r.to);
         body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Loading classes…</td></tr>';
         emptyState.classList.add('d-none');
-        return api('api/teaching-hours/classes?from=' + r.from + '&to=' + r.to + '&employeeId=' + encodeURIComponent(teacher.id))
+        return api('api/teaching-hours/classes?from=' + r.from + '&to=' + r.to + (rounds ? '' : '&employeeId=' + encodeURIComponent(teacher.id)))
             .then(function (data) {
                 if (!data.success) throw new Error(data.message || 'Could not load classes.');
                 rows = data.classes;
@@ -329,7 +374,7 @@
             if (status === 'all') return true;
             if (status === 'flagged') return r.flags.length > 0;
             return r.approvalStatus === status;
-        });
+        }).sort(compareRoute);
     }
 
     function render() {
@@ -364,7 +409,9 @@
                     'aria-label="Classroom checks for ' + escapeHtml(r.subject) + '">' +
                 '<td>' + time12(r.scheduledStart) + ' – ' + time12(r.scheduledEnd) + '</td>' +
                 '<td><span class="fm-subject">' + escapeHtml(r.subject) + '</span>' +
-                    '<span class="fm-sub">' + escapeHtml(r.classSection) + (r.room ? ' · ' + escapeHtml(r.room) : '') + '</span>' +
+                    '<span class="fm-sub">' + escapeHtml(r.classSection) + (r.room ? ' · ' + escapeHtml(r.room) : '') +
+                        (rounds && roomFloor[r.room] ? ' · ' + escapeHtml(roomFloor[r.room]) : '') + '</span>' +
+                    (rounds ? '<span class="fm-sub"><i class="bi bi-person me-1" aria-hidden="true"></i>' + escapeHtml(r.employeeName) + '</span>' : '') +
                     (r.flags.length ? '<span class="fm-flag" title="' + escapeHtml(r.flags.join('\n')) + '"><i class="bi bi-flag-fill"></i> ' + r.flags.length + '</span>' : '') +
                     '</td>' +
                 '<td>' + onCampusBadge(r.biometricTimeIn, r.biometricTimeOut) + '</td>' +
@@ -607,13 +654,21 @@
     }
 
     function route() {
-        var employeeId = new URLSearchParams(window.location.search).get('employee');
-        if (employeeId) {
+        var params = new URLSearchParams(window.location.search);
+        var employeeId = params.get('employee');
+        if (params.get('rounds')) {
+            showRounds();
+        } else if (employeeId) {
             showFaculty(employeeId);
         } else {
             showList();
         }
     }
+
+    el('btnRounds').addEventListener('click', function () {
+        history.pushState({ employee: 'rounds' }, '', 'teaching-hours.html?rounds=1');
+        showRounds();
+    });
 
     window.addEventListener('popstate', route);
 
@@ -646,10 +701,7 @@
 
     document.querySelectorAll('.fm-view-toggle [data-view]').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            view = btn.dataset.view;
-            document.querySelectorAll('.fm-view-toggle [data-view]').forEach(function (b) {
-                b.classList.toggle('active', b === btn);
-            });
+            setView(btn.dataset.view);
             load();
         });
     });

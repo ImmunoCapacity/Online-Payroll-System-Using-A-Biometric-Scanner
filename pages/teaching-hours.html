@@ -36,6 +36,9 @@
                 <section class="pp-widget" aria-labelledby="facultyListTitle">
                     <div class="pp-widget-header">
                         <h2 class="pp-widget-title" id="facultyListTitle">Faculty</h2>
+                        <button type="button" class="btn btn-pp-primary" id="btnRounds">
+                            <i class="bi bi-signpost-split me-1"></i> Classroom Rounds
+                        </button>
                     </div>
                     <div class="pp-widget-body">
                         <div class="pp-filter-bar" role="search">
@@ -100,7 +103,7 @@
                     </div>
                     <div class="pp-widget-body">
                         <div class="pp-filter-bar fm-toolbar fm-schedule-toolbar">
-                            <div class="pp-filter-group">
+                            <div class="pp-filter-group" id="viewToggleGroup">
                                 <span class="pp-form-label d-block">View</span>
                                 <div class="btn-group fm-view-toggle" role="group" aria-label="Day or week view">
                                     <button type="button" class="btn btn-pp-outline active" data-view="day">Day</button>
