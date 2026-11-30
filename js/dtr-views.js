@@ -257,8 +257,8 @@
             '<div class="pp-att-day">' +
                 '<div class="pp-att-day-status">' + statusBadge(d.status) + (d.manual ? ' <span class="text-muted small"><i class="bi bi-pencil-fill"></i> Manual entry</span>' : '') + '</div>' +
                 '<div class="pp-att-day-grid">' +
-                    '<div><span>Time In</span><strong>' + time12(d.timeIn) + '</strong></div>' +
-                    '<div><span>Time Out</span><strong>' + time12(d.timeOut) + '</strong></div>' +
+                    '<div><span>Time In</span><strong>' + PayrollProLayout.timeText(d.timeIn) + '</strong></div>' +
+                    '<div><span>Time Out</span><strong>' + PayrollProLayout.timeText(d.timeOut, d.timeIn) + '</strong></div>' +
                     '<div><span>Total Hours</span><strong>' + hoursText(d.hours) + '</strong></div>' +
                 '</div>' +
                 (d.remarks ? '<p class="text-muted small mb-0 mt-3">Remarks: ' + escapeHtml(d.remarks) + '</p>' : '') +
@@ -275,8 +275,8 @@
                 return '<tr class="pp-row-clickable" data-day="' + d.date + '" tabindex="0" role="button">' +
                     '<td><strong>' + date.toLocaleDateString('en-PH', { weekday: 'short' }) + '</strong> ' +
                         '<span class="text-muted">' + date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) + '</span></td>' +
-                    '<td>' + time12(d.timeIn) + '</td>' +
-                    '<td>' + time12(d.timeOut) + '</td>' +
+                    '<td>' + PayrollProLayout.timeText(d.timeIn) + '</td>' +
+                    '<td>' + PayrollProLayout.timeText(d.timeOut, d.timeIn) + '</td>' +
                     '<td>' + hoursText(d.hours) + '</td>' +
                     '<td>' + statusBadge(d.status) + '</td>' +
                 '</tr>';
@@ -409,8 +409,8 @@
                 '<td><strong>' + escapeHtml(r.employeeName) + '</strong></td>' +
                 '<td>' + typeBadge(r.type) + '</td>' +
                 '<td>' + date.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + '</td>' +
-                '<td>' + time12(r.timeIn) + '</td>' +
-                '<td>' + time12(r.timeOut) + '</td>' +
+                '<td>' + PayrollProLayout.timeText(r.timeIn) + '</td>' +
+                '<td>' + PayrollProLayout.timeText(r.timeOut, r.timeIn) + '</td>' +
                 '<td>' + hoursText(totalHours(r.timeIn, r.timeOut)) + '</td>' +
                 '<td>' + statusBadge(r.status) + '</td>' +
                 '<td>' + escapeHtml(r.remarks || '—') + '</td>' +

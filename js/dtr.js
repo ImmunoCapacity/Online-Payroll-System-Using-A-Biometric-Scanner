@@ -22,8 +22,13 @@
 
     /* Data */
 
-    const today =
-        new Date().toISOString().slice(0, 10);
+    // Today on this computer's clock (Philippine time). Not toISOString(),
+    // which is UTC: between midnight and 8:00 AM it gave yesterday's date, so
+    // Biometric Records opened on the wrong day and hid the morning's punches.
+    const today = (function () {
+        const d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    })();
 
 
     /* Time */
@@ -573,11 +578,11 @@
                             </td>
 
                             <td class="col-time">
-                                ${formatTime12(rec.timeIn)}
+                                ${PayrollProLayout.timeText(rec.timeIn)}
                             </td>
 
                             <td class="col-time">
-                                ${formatTime12(rec.timeOut)}
+                                ${PayrollProLayout.timeText(rec.timeOut, rec.timeIn)}
                                 ${missingTimeOutBadge(rec)}
                             </td>
 

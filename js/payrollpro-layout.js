@@ -1593,6 +1593,33 @@
         return staffTypeLabelsPromise;
     }
 
+    /**
+     * "Generated Dec 1, 2026 2:15 PM by Payroll Master" — the date/time stamp
+     * printed on reports, matching the one on PDF/Excel exports.
+     */
+    function generatedStamp() {
+        var now = new Date();
+        var date = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        var time = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        var name = '';
+        try {
+            name = (JSON.parse(localStorage.getItem('ppUser') || '{}').name) || '';
+        } catch (e) { /* no stored user: leave the name off */ }
+        return 'Generated ' + date + ' ' + time + (name ? ' by ' + name : '');
+    }
+
+    /**
+     * A time in/out without its date: timeText('07:36') → "7:36 AM". Pass the
+     * day's time in as `after` when formatting a time out: an out earlier than
+     * the in (an overnight shift) gets " (next day)". '—' when there is no time.
+     */
+    function timeText(hhmm, after) {
+        if (!hhmm) return '—';
+        var t = String(hhmm).split(':').map(Number);
+        var time = (t[0] % 12 || 12) + ':' + String(t[1] || 0).padStart(2, '0') + (t[0] < 12 ? ' AM' : ' PM');
+        return after && String(hhmm).slice(0, 5) < String(after).slice(0, 5) ? time + ' (next day)' : time;
+    }
+
     /** The current display name for a staff type code (Faculty/Admin/Faculty-Admin); any other value (Utility, a custom type, etc.) is returned as-is. */
     function staffTypeLabel(code) {
         return (staffTypeLabels && staffTypeLabels[code]) || code;
@@ -1656,6 +1683,10 @@
         loadStaffTypeLabels: loadStaffTypeLabels,
 
         staffTypeLabel: staffTypeLabel,
+
+        generatedStamp: generatedStamp,
+
+        timeText: timeText,
 
         loadEmployeeTypeOptions: loadEmployeeTypeOptions,
 

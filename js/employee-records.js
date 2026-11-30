@@ -343,7 +343,10 @@
         employeeProbationaryRow.classList.remove('d-none');
         employeeProbationary.checked = false;
         setReadOnly(false);
-        employeeJoined.value = new Date().toISOString().slice(0, 10);
+        // Today in local time (toISOString() is UTC: yesterday before 8:00 AM here).
+        employeeJoined.value = (function (d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        })(new Date());
         toggleTypeFields('');
         clearNumberError();
     }

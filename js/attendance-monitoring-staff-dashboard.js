@@ -67,7 +67,7 @@
                     }
                     var status = String(r.status || '').toLowerCase();
                     return '<tr style="white-space:nowrap"><td>' + esc(r.employeeNumber) + '</td><td><strong>' + esc(r.employeeName) + '</strong></td>' +
-                        '<td>' + time12(r.timeIn) + '</td><td>' + time12(r.timeOut) + '</td><td>' + hours + '</td>' +
+                        '<td>' + PayrollProLayout.timeText(r.timeIn) + '</td><td>' + PayrollProLayout.timeText(r.timeOut, r.timeIn) + '</td><td>' + hours + '</td>' +
                         '<td><span class="pp-badge pp-badge-' + esc(status) + '">' + esc(status.toUpperCase()) + '</span></td></tr>';
                 }).join('');
             })
