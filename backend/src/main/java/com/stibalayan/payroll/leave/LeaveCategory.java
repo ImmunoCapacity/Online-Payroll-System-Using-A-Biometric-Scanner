@@ -34,7 +34,7 @@ public class LeaveCategory {
     @Column(name = "paid_days")
     private Integer paidDays;
 
-    /** Paid leave only: unused credits cash out automatically on the employee's hire-date anniversary. */
+    /** Paid leave only: unused credits cash out automatically every January (pay period containing January 1). */
     @Column(name = "is_convertible", nullable = false)
     private boolean convertible;
 

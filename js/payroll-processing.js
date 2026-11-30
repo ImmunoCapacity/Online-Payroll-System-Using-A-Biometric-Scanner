@@ -431,7 +431,7 @@
                         officeHours: 0, teachingHours: 0, daysWorked: 0, overlapHours: 0, unapprovedClasses: 0, paidLeaveDays: 0
                     };
                     // Leave Category Maintenance: unused leave of a convertible paid category,
-                    // cashed out this period (the employee's hire-date anniversary falls inside
+                    // cashed out this period (January 1 falls inside
                     // it) — exempt days (Vacation Leave, up to 12/year) as a benefit, any
                     // taxable excess as a regular earnings line.
                     var conversions = conversionsById[e.id] || [];

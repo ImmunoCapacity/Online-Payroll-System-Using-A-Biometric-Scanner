@@ -88,8 +88,8 @@ public class LeaveService {
     /**
      * paidDays: for paid leave, the days a year each employee is paid for.
      * convertible: for paid leave, whether unused credits cash out
-     * automatically on the employee's hire-date anniversary (Payroll
-     * Processing) — ignored (always false) for unpaid leave.
+     * automatically every January, in the pay period containing January 1
+     * (Payroll Processing) — ignored (always false) for unpaid leave.
      */
     public record CategoryRequest(String name, Boolean paid, Integer paidDays, Boolean convertible, Boolean active) {
     }
@@ -611,10 +611,11 @@ public class LeaveService {
     // ---------------------------------------------------------------
 
     /**
-     * Unused leave credits to cash out this pay period: one entry per
-     * employee whose hire-date anniversary falls inside [from, to], per
-     * convertible paid category that applies to them. covered_year is the
-     * calendar year just completed as of that anniversary — that year's
+     * Unused leave credits to cash out this pay period: when January 1
+     * falls inside [from, to], one entry per admin employee (hired by the
+     * end of the year just completed) per convertible paid category that
+     * applies to them. covered_year is the calendar year that just ended —
+     * that year's
      * leave_credit balance (its own default, or an override) is what's
      * being cashed out here, same number Maintenance → Leave Credit would
      * show for that employee/category/year. An employee/category/year
@@ -646,9 +647,9 @@ public class LeaveService {
             BigDecimal dailyRate = dailyRateFor(staff);
             if (dailyRate.signum() <= 0) continue;
 
-            for (LocalDate anniversary : anniversariesBetween(hired, from, to)) {
-                int coveredYear = anniversary.getYear() - 1;
-                if (coveredYear < hired.getYear()) continue; // no full completed year yet
+            for (LocalDate conversionDate : januaryFirstsBetween(from, to)) {
+                int coveredYear = conversionDate.getYear() - 1;
+                if (coveredYear < hired.getYear()) continue; // not yet hired during that year
                 for (LeaveCategory c : convertible) {
                     if (!appliesTo(c, staff)) continue;
                     if (conversions.findByAdminstaffIdAndCategoryIdAndCoveredYear(eid.number(), c.getId(), coveredYear).isPresent()) {
@@ -665,7 +666,8 @@ public class LeaveService {
                     m.put("categoryId", c.getId());
                     m.put("category", c.getName());
                     m.put("coveredYear", coveredYear);
-                    m.put("anniversaryDate", anniversary.toString());
+                    // Stored in leave_conversion.anniversary_date: the date the credits converted.
+                    m.put("anniversaryDate", conversionDate.toString());
                     m.put("unusedDays", unused);
                     m.put("exemptDays", exemptDays);
                     m.put("taxableDays", taxableDays);
@@ -746,12 +748,14 @@ public class LeaveService {
         return a.getRatePerHour().multiply(a.getOfficeHours()).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** Every anniversary (month/day) of hireDate that falls within [from, to]. */
-    private static List<LocalDate> anniversariesBetween(LocalDate hireDate, LocalDate from, LocalDate to) {
+    /**
+     * Every January 1 that falls within [from, to]. With the 26th–10th cut-off
+     * that is the Dec 26 – Jan 10 period, so unused credits are paid in January.
+     */
+    private static List<LocalDate> januaryFirstsBetween(LocalDate from, LocalDate to) {
         List<LocalDate> result = new ArrayList<>();
         for (int year = from.getYear(); year <= to.getYear(); year++) {
-            // plusYears resolves Feb 29 to Feb 28 in a non-leap target year.
-            LocalDate candidate = hireDate.plusYears((long) year - hireDate.getYear());
+            LocalDate candidate = LocalDate.of(year, 1, 1);
             if (!candidate.isBefore(from) && !candidate.isAfter(to)) {
                 result.add(candidate);
             }

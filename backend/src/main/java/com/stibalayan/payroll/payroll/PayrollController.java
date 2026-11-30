@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Inputs for computing a pay period:
  * GET  /api/payroll/hours?from=&to=             office (biometric) and approved teaching hours per employee
  * GET  /api/payroll/benefits                    each employee's benefits (Benefits Table)
- * GET  /api/payroll/leave-conversions?from=&to= unused leave credits to cash out this period (hire-date anniversary)
+ * GET  /api/payroll/leave-conversions?from=&to= unused leave credits to cash out this period (January 1 falls inside it)
  * GET  /api/payroll/loan-deductions?from=&to=   loan deductions for the period
  * GET  /api/payroll/contribution-tables         BIR, PhilHealth, Pag-IBIG and SSS tables by year
  * GET  /api/payroll/rates?date=                 each employee's rates in effect on a date
@@ -77,7 +77,7 @@ public class PayrollController {
         return Map.of("success", true, "benefits", benefits.perEmployee());
     }
 
-    /** Unused leave credits to cash out this period (an employee's hire-date anniversary falls inside it). */
+    /** Unused leave credits to cash out this period (January 1 falls inside it). */
     @GetMapping("/leave-conversions")
     public Map<String, Object> leaveConversions(@RequestParam String from, @RequestParam String to) {
         return Map.of("success", true, "conversions", leave.leaveConversions(

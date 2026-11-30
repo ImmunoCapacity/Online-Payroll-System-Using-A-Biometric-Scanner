@@ -13,7 +13,7 @@ import jakarta.persistence.Table;
 /**
  * A recorded cash-out of one employee's unused leave credits of one paid,
  * convertible category, for one completed calendar year (covered_year) —
- * computed on their hire-date anniversary and recorded once the pay period
+ * computed every January (the pay period containing January 1) and recorded once the pay period
  * it fell in is released (LeaveService.commitConversions). Recording one
  * also resets that year's leave_credit override to 0 remaining, so the same
  * days are never paid out twice.
